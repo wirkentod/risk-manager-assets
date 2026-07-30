@@ -213,21 +213,45 @@ def plot_risk_descomposition(riskdescomposition):
     formatted_metrics['RDW'] = formatted_metrics['RDW'].map('{:.2f}x'.format)
     print(f"\033[33mRisk Descomposition:\n{formatted_metrics}\033[0m")
 
-def plot_assets_metrics(assets_metrics):
-    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk']].sort_values(by='SharpeRatio', ascending=False)
+def plot_assets_metrics(assets_metrics, confidencelevel: float):
+    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk', 'VaRHist', 'VaRParam', 'VaRMC','CVaRHist','CVaRParam','CVaRMC']].sort_values(by='SharpeRatio', ascending=False)
     formatted_metrics = sorted_metrics.copy()
-    formatted_metrics['Weight'] = formatted_metrics['Weight'].map('{:.2%}'.format)
-    formatted_metrics['SharpeRatio'] = formatted_metrics['SharpeRatio'].map('{:.2f}x'.format)
-    formatted_metrics['Return'] = formatted_metrics['Return'].map('{:.2%}'.format)
-    formatted_metrics['Risk'] = formatted_metrics['Risk'].map('{:.2%}'.format)
-    print(f"Sharpe Ratios Ordered:\n{formatted_metrics}")
+    for metric in assets_metrics:
+        if "ratio" in metric.lower():
+            formatted_metrics[metric] = formatted_metrics[metric].map('{:.2f}x'.format)
+        else:
+            formatted_metrics[metric] = formatted_metrics[metric].map('{:.2%}'.format)
+    print(f"\033[35mAsset metrics (Sharpe Ratio Ordered) - Tail risk metrics at ({confidencelevel:.0%} Confidence):\n{formatted_metrics}\033[0m")
 
-def plot_efficient_frontier_metrics(optimal_weights, optimal_portfolio, pfolio_assets):
-    print(f"Optimal Portfolio Annualized Return: {optimal_portfolio['Return']*100:.2f}%")
-    print(f"Optimal Portfolio Annualized Risk: {optimal_portfolio['Risk']*100:.2f}%")
-    print(f"Optimal Portfolio Annualized Sharpe Ratio: {optimal_portfolio['SharpeRatio']:.2f}x")
+def plot_portfolio_metrics(portfolio: dict, portfolioname: str, confidencelevel: float):
+    """Prints a clean, high-impact executive risk report 
+    using a portfolio metrics dictionary.
+    """
+    # Convert the key names to lowercase to avoid case-sensitivity errors
+    p = {k.lower(): v for k, v in portfolio.items()}
+    print("=" * 80)
+    print(f"{portfolioname.upper() + ' PORTFOLIO':^70}")
+    print("=" * 80)
+    
+    # Performance and Risk
+    print("PERFORMANCE & EFFICIENCY METRICS")
+    print("-" * 80)
+    print(f" Expected Annual Return:     {p.get('return', 0):>8.2%}")
+    print(f" Annual Volatility (Risk):   {p.get('risk', 0):>8.2%}")
+    print(f" Annualized Sharpe Ratio:    {p.get('sharperatio', 0):>8.2f}x")
+    print()
+    
+    # Tail Risk
+    print(f"ANNUALIZED TAIL RISK METRICS ({confidencelevel:.0%} Confidence)")
+    print("-" * 80)
+    print(f" {'METHODOLOGY':<29} {'VaR':<17} {'CVaR':<17}")
+    print(" ────────────────────────────────────────────────────────────────────")
+    print(f" Historical                  {p.get('var_hist', 0):<17.2%} {p.get('cvar_hist', 0):.2%}")
+    print(f" Parametric (Gaussian)       {p.get('var_param', 0):<17.2%} {p.get('cvar_param', 0):.2%}")
+    print(f" Monte Carlo (Multivariate)  {p.get('var_mc', 0):<17.2%} {p.get('cvar_mc', 0):.2%}")
+    print("=" * 80)
 
-def plot_portfolio_pca(eigenvalues, eigenvectors, corrfolio):
+def plot_portfolio_pca(eigenvalues, eigenvectors, corrfolio, pcamargin):
     # Identifiy correlations extremes in portfolio
     top_extremes = 4
     upper_corr = corrfolio.where(np.triu(np.ones(corrfolio.shape), k=1).astype(bool))
@@ -254,10 +278,8 @@ def plot_portfolio_pca(eigenvalues, eigenvectors, corrfolio):
     # Formatear la matriz de cargas para identificar rápidamente dominancias
     print(eigenvectors.round(4).to_string())
 
-    #Automatizar PCx
-    umbral = 0.80 #65% cumulate eigenvalues
     eigenvalsum = np.cumsum(eigenvalues)
-    num_pcx = np.sum(eigenvalsum <= umbral)
+    num_pcx = np.sum(eigenvalsum <= pcamargin) #PCA_MARGIN: threshold cumulate eigenvalues (exm: 50%)
     eigenvectorsround = eigenvectors.round(4)
     for j in range(1, num_pcx + 1):
         print(f"\n{'-' * 80}")
