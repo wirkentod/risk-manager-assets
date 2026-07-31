@@ -127,7 +127,7 @@ def compute_assets_distmodel(
     # skew = 0 (-0.5 to 0.5): Symmetrical Distribution - Gauss
 
     #Clean init rows (only term days are empty)
-    return distmodel_hist.dropna()
+    return distmodel_hist.dropna(how="all")
 
 def compute_assets_valueatrisk(
     dailyreturn: pd.DataFrame, 

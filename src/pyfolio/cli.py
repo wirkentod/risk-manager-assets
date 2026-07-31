@@ -56,6 +56,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     datafolio = load_data(args.input, ASSETS)
     riskfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'risk')
+    print(riskfolio)
     skewfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'skew')
     kurtfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'kurt')
     daily_return = compute_daily_return(datafolio, args.offset, args.term, args.dailychange).dropna()
