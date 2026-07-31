@@ -90,6 +90,21 @@ def compute_assets_metrics(
         'CVaRMC': tailriskmetrics['CVaR_MC']
     })
 
+def compute_assets_hist_risk(
+    datafolio: pd.DataFrame,
+    term: str, 
+    dailychange: str,
+    anualperiod: int
+) -> pd.DataFrame:
+    """Compute historic risk metrics for each asset using movile windows.
+    """
+    term_choice = {"1W": 5, "1M": 21, "2M": 42, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "3A": 756, "5A": 1260, "6A": 1640}
+    # Annualized Risk window daily movile
+    dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange).dropna()
+    risks_hist = dailyreturn.rolling(window=term_choice[term]).std() * np.sqrt(anualperiod)
+    #Clean init rows (only term days are empty)
+    return risks_hist.dropna()
+
 def compute_assets_valueatrisk(
     dailyreturn: pd.DataFrame, 
     anualperiod: int, 

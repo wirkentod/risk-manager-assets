@@ -10,6 +10,7 @@ from src.pyfolio import(
     compute_covariance,
     # basic metrics
     compute_assets_metrics,
+    compute_assets_hist_risk,
     compute_portfolio_metrics,
     # medium metrics
     compute_risk_descomposition, 
@@ -25,6 +26,7 @@ from src.pyfolio import(
     plot_portfolio_pca,  
     plot_assets_metrics, 
     plot_portfolio_metrics, 
+    plot_historical_risk, 
     # global parameters
     RISK_FREE_RATE, 
     ANUAL_PERIOD, 
@@ -53,6 +55,7 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     datafolio = load_data(args.input, ASSETS)
+    riskfolio = compute_assets_hist_risk(datafolio, args.term, args.dailychange, ANUAL_PERIOD)
     daily_return = compute_daily_return(datafolio, args.offset, args.term, args.dailychange).dropna()
     print(f"\033[34mData loaded in: {time.perf_counter() - ini_load:.4f} seconds.\033[0m")
     corrfolio = compute_correlation(daily_return, method=args.method)
@@ -91,6 +94,8 @@ def main(argv=None):
     if args.out:
         save_corr(corrfolio, args.out)
     if args.plot:
+        name_plot_riskfolio = args.plotfolio + "_offs" + args.offset + "_term" + args.term + "_" + args.dailychange + "_riskfolio.png" if args.plotfolio else None
+        plot_historical_risk(riskfolio, name_plot_riskfolio)
         plot_portfolio_pca(eigenvaluesfolio, eigenvectorsfolio, corrfolio, PCA_MARGIN)
         plot_heatmap(corrfolio, args.plot)
         ini_plotportfolio = time.perf_counter()

@@ -289,3 +289,95 @@ def plot_portfolio_pca(eigenvalues, eigenvectors, corrfolio, pcamargin):
         val_min = eigenvectorsround[f"PC{j}"][id_min]
         print(f"\033[31m• Factor PC{j}: ({id_max}, {val_max}) and ({id_min}, {val_min}).\033[0m")
         print(eigenvectorsround[f"PC{j}"].sort_values(ascending=False))
+
+def plot_historical_risk(risk_history_df, out_path=None):
+    """
+    Plots a line chart representing the historical risk evolution of each asset.
+    The X-axis is inverted so current risks (early rows) are on the right.
+    Labels are dynamically repositioned vertically to eliminate overlapping.
+    """
+    plt.figure(figsize=(12, 7))
+    
+    x_time = risk_history_df.index
+    assets = risk_history_df.columns
+    
+    # --- 1. PLOT INDIVIDUAL HISTORICAL RISK LINES ---
+    for asset in assets:
+        plt.plot(
+            x_time, 
+            risk_history_df[asset], 
+            label=asset, 
+            linewidth=2.0, 
+            alpha=0.85
+        )
+        
+    # --- 2. PREPARE LABELS FOR THE RIGHTMOST EDGE ---
+    # Since the axis will be inverted, the "current" data (first row) is on the right
+    label_positions = []
+    for asset in assets:
+        weights = risk_history_df[asset].values
+        
+        if np.isnan(weights[0]):  # Check first row instead of last due to inversion
+            continue
+            
+        # Store asset name and its raw vertical Y position
+        label_positions.append({
+            'name': asset,
+            'y': weights[0]
+        })
+        
+    # Sort labels vertically by their Y position to handle them sequentially
+    label_positions.sort(key=lambda item: item['y'])
+    
+    # --- 3. ALGORITHM TO REPOSITION OVERLAPPING LABELS ---
+    min_separation = 0.015  # Minimum vertical distance required between labels (1.5%)
+    
+    for i in range(1, len(label_positions)):
+        prev_y = label_positions[i-1]['y']
+        curr_y = label_positions[i]['y']
+        
+        # If the gap between current and previous label is too small, push the current one up
+        if (curr_y - prev_y) < min_separation:
+            label_positions[i]['y'] = prev_y + min_separation
+
+    # --- 4. INJECT THE ADJUSTED LABELS UNIFORMLY ---
+    # The rightmost edge corresponds to the first index value after inversion
+    x_pos = x_time[0] 
+    
+    for item in label_positions:
+        plt.text(
+            x=x_pos, 
+            y=item['y'], 
+            s=f" {item['name']}", 
+            color='black', 
+            fontsize=9, 
+            weight='bold',
+            va='center', 
+            ha='left'
+        )
+
+    # --- FORMATTING AESTHETICS ---
+    plt.title('Historical Risk Evolution per Asset', fontsize=14, fontweight='bold', pad=15)
+    plt.xlabel('Time / Historical Index (Inverted: Past to Present)', fontsize=11, labelpad=10)
+    plt.ylabel('Risk (Volatility %)', fontsize=11, labelpad=10)
+    
+    # Scale Y-axis values dynamically to readable percentages
+    plt.gca().yaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y*100:.1f}%'))
+    
+    # Lock data bounds safely based on min/max indices
+    plt.xlim(x_time.min(), x_time.max())
+    
+    # CRUCIAL: Invert X-axis so index 503 is on the right and 1640 is on the left
+    plt.gca().invert_xaxis()
+    
+    # Standard bottom center legend placement
+    plt.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15), ncol=4, frameon=True)
+    plt.tight_layout()
+    plt.grid(axis='both', linestyle='--', alpha=0.4)
+
+    # Save or display the figure ensuring tight constraints
+    if out_path:
+        plt.savefig(out_path, dpi=300, bbox_inches='tight')
+        plt.close()
+    else:
+        plt.show()
