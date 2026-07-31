@@ -13,7 +13,7 @@ from .core import (
     compute_covariance,
     # basic metrics
     compute_assets_metrics,
-    compute_assets_hist_risk,
+    compute_assets_distmodel,
     compute_portfolio_metrics,
     # medium metrics
     compute_risk_descomposition, 
@@ -32,7 +32,7 @@ from .visualize import (
     plot_portfolio_pca,
     plot_assets_metrics,
     plot_portfolio_metrics,
-    plot_historical_risk
+    plot_historical_distmodel
 )
 
 # =====================================================================
@@ -61,7 +61,7 @@ __all__ = [
     "compute_covariance",
     # basic metrics
     "compute_assets_metrics",
-    "compute_assets_hist_risk"
+    "compute_assets_distmodel"
     "compute_portfolio_metrics",
     # medium metrics
     "compute_risk_descomposition",

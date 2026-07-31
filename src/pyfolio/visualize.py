@@ -214,10 +214,10 @@ def plot_risk_descomposition(riskdescomposition):
     print(f"\033[33mRisk Descomposition:\n{formatted_metrics}\033[0m")
 
 def plot_assets_metrics(assets_metrics, confidencelevel: float):
-    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk', 'VaRHist', 'VaRParam', 'VaRMC','CVaRHist','CVaRParam','CVaRMC']].sort_values(by='SharpeRatio', ascending=False)
+    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk', 'VaRHist', 'VaRParam', 'VaRMC','CVaRHist','CVaRParam','CVaRMC','Asymmetry','Curtosis']].sort_values(by='SharpeRatio', ascending=False)
     formatted_metrics = sorted_metrics.copy()
     for metric in assets_metrics:
-        if "ratio" in metric.lower():
+        if any(keyword in metric.lower() for keyword in ["ratio", "asymmetry", "curtosis"]):
             formatted_metrics[metric] = formatted_metrics[metric].map('{:.2f}x'.format)
         else:
             formatted_metrics[metric] = formatted_metrics[metric].map('{:.2%}'.format)
@@ -290,7 +290,7 @@ def plot_portfolio_pca(eigenvalues, eigenvectors, corrfolio, pcamargin):
         print(f"\033[31m• Factor PC{j}: ({id_max}, {val_max}) and ({id_min}, {val_min}).\033[0m")
         print(eigenvectorsround[f"PC{j}"].sort_values(ascending=False))
 
-def plot_historical_risk(risk_history_df, out_path=None):
+def plot_historical_distmodel(history_df, statmeasure: str, out_path=None):
     """
     Plots a line chart representing the historical risk evolution of each asset.
     The X-axis is inverted so current risks (early rows) are on the right.
@@ -298,14 +298,14 @@ def plot_historical_risk(risk_history_df, out_path=None):
     """
     plt.figure(figsize=(12, 7))
     
-    x_time = risk_history_df.index
-    assets = risk_history_df.columns
+    x_time = history_df.index
+    assets = history_df.columns
     
     # --- 1. PLOT INDIVIDUAL HISTORICAL RISK LINES ---
     for asset in assets:
         plt.plot(
             x_time, 
-            risk_history_df[asset], 
+            history_df[asset], 
             label=asset, 
             linewidth=2.0, 
             alpha=0.85
@@ -315,7 +315,7 @@ def plot_historical_risk(risk_history_df, out_path=None):
     # Since the axis will be inverted, the "current" data (first row) is on the right
     label_positions = []
     for asset in assets:
-        weights = risk_history_df[asset].values
+        weights = history_df[asset].values
         
         if np.isnan(weights[0]):  # Check first row instead of last due to inversion
             continue
@@ -356,13 +356,21 @@ def plot_historical_risk(risk_history_df, out_path=None):
             ha='left'
         )
 
+    distmodel_label = {
+        'risk': ['Risk','Risk (Volatility %)', lambda y, _: f'{y*100:.1f}%'], # risk
+        'skew': ['Asymmetry (Direction Diagnosis Losses/Gains)','Skewness', lambda y, _: f'{y:.2f}'], # asymmetry, escala logaritmica: lambda y, _: f'{np.sign(y) * np.log10(np.abs(y) + 1):.2f}'
+        'kurt': ['Curtosis (Tail Diagnosis)','Kurtosis', lambda y, _: f'{y:.2f}'] # curtosis, escala logaritmica: lambda y, _: f'{np.sign(y) * np.log10(np.abs(y) + 1):.2f}'
+    }
+
     # --- FORMATTING AESTHETICS ---
-    plt.title('Historical Risk Evolution per Asset', fontsize=14, fontweight='bold', pad=15)
+    plt.title(f'Historical {distmodel_label[statmeasure][0]} Evolution per Asset', fontsize=14, fontweight='bold', pad=15)
     plt.xlabel('Time / Historical Index (Inverted: Past to Present)', fontsize=11, labelpad=10)
-    plt.ylabel('Risk (Volatility %)', fontsize=11, labelpad=10)
+    plt.ylabel(f'{distmodel_label[statmeasure][1]}', fontsize=11, labelpad=10)
     
     # Scale Y-axis values dynamically to readable percentages
-    plt.gca().yaxis.set_major_formatter(FuncFormatter(lambda y, _: f'{y*100:.1f}%'))
+    plt.gca().yaxis.set_major_formatter(FuncFormatter(distmodel_label[statmeasure][2]))
+
+    #plt.gca().yaxis.set_major_formatter(ticker.FuncFormatter(config[2]))
     
     # Lock data bounds safely based on min/max indices
     plt.xlim(x_time.min(), x_time.max())

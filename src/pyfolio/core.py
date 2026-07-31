@@ -76,6 +76,9 @@ def compute_assets_metrics(
     tailriskmetrics = compute_assets_valueatrisk(
         dailyreturn, anualperiod, confidence_level, numsimulations
     )
+    # Compute Tail metrics for return daily distribution model
+    skews = dailyreturn.skew() # Asymmetry in term windows
+    kurts = dailyreturn.kurt() # Curtosis in term windows
     # DataFrame with assets metrics
     return pd.DataFrame({
         'Weight': pfolio_weights,
@@ -87,23 +90,44 @@ def compute_assets_metrics(
         'VaRParam': tailriskmetrics['VaR_Param'],
         'CVaRParam': tailriskmetrics['CVaR_Param'],
         'VaRMC': tailriskmetrics['VaR_MC'],
-        'CVaRMC': tailriskmetrics['CVaR_MC']
+        'CVaRMC': tailriskmetrics['CVaR_MC'],
+        'Asymmetry': skews,
+        'Curtosis': kurts
     })
 
-def compute_assets_hist_risk(
+def compute_assets_distmodel(
+    #compute_assets_hist_tailrisk
     datafolio: pd.DataFrame,
     term: str, 
     dailychange: str,
-    anualperiod: int
+    anualperiod: int,
+    statmeasure: str
 ) -> pd.DataFrame:
     """Compute historic risk metrics for each asset using movile windows.
     """
     term_choice = {"1W": 5, "1M": 21, "2M": 42, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "3A": 756, "5A": 1260, "6A": 1640}
     # Annualized Risk window daily movile
     dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange).dropna()
-    risks_hist = dailyreturn.rolling(window=term_choice[term]).std() * np.sqrt(anualperiod)
+    rolling_window = dailyreturn.rolling(window=term_choice[term])
+
+    stat_functions = {
+        'risk': lambda: rolling_window.std() * np.sqrt(anualperiod), # risk
+        'skew': rolling_window.skew, # asymmetry
+        'kurt': rolling_window.kurt # curtosis
+    }
+    distmodel_hist = stat_functions[statmeasure]()
+    # Tail Diagnosis
+    # kurt > 2: Heavy Tails (Extreme Spikes)
+    # kurt > 0: Lightly Heavy Tails
+    # kurt = 0: Normal / Thin Tails
+
+    # Direction Diagnosis
+    # skew < -0.5: Skewed toward Heavy Losses
+    # skew > 0.5: Skewed toward Explosive Gains - Growth asset
+    # skew = 0 (-0.5 to 0.5): Symmetrical Distribution - Gauss
+
     #Clean init rows (only term days are empty)
-    return risks_hist.dropna()
+    return distmodel_hist.dropna()
 
 def compute_assets_valueatrisk(
     dailyreturn: pd.DataFrame, 
