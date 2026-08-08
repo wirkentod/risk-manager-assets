@@ -107,7 +107,7 @@ def compute_assets_distmodel(
     """
     term_choice = {"1W": 5, "1M": 21, "2M": 42, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "3A": 756, "5A": 1260, "6A": 1640}
     # Annualized Risk window daily movile
-    dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange).dropna()
+    dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange)#.dropna()
     rolling_window = dailyreturn.rolling(window=term_choice[term])
 
     stat_functions = {
@@ -317,10 +317,10 @@ def compute_pca(
     pfolio_assets: list
 ) -> tuple:
     """Compute PCA for dimensionality reduction."""
-    #compute covariance matrix and annualize it
+    #compute covariance matrix and annualize it, and clean NaN with last val set
     #cov_matrix_annualized = compute_covariance(dailyreturn) * anualperiod
     #corr_matrix = compute_correlation(dailyreturn)
-    dailyreturnstandarized = standarized_daily_return(dailyreturn)
+    dailyreturnstandarized = standarized_daily_return(dailyreturn).ffill().bfill()
     #only if we consider 3 vector risk: (a) market/beta, (b) sectorial y (c) money rotation
     #pca = PCA(n_components=min(3, len(pfolio_assets)))
     pca = PCA(n_components=len(pfolio_assets))
