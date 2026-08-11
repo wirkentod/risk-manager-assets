@@ -214,10 +214,10 @@ def plot_risk_descomposition(riskdescomposition):
     print(f"\033[33mRisk Descomposition:\n{formatted_metrics}\033[0m")
 
 def plot_assets_metrics(assets_metrics, confidencelevel: float):
-    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk', 'VaRHist', 'VaRParam', 'VaRMC','CVaRHist','CVaRParam','CVaRMC','Asymmetry','Curtosis']].sort_values(by='SharpeRatio', ascending=False)
+    sorted_metrics = assets_metrics[['Weight', 'SharpeRatio', 'Return', 'Risk', 'VaRHist', 'VaRParam', 'VaRMC','CVaRHist','CVaRParam','CVaRMC','Asymmetry','Curtosis','Hurst']].sort_values(by='SharpeRatio', ascending=False)
     formatted_metrics = sorted_metrics.copy()
     for metric in assets_metrics:
-        if any(keyword in metric.lower() for keyword in ["ratio", "asymmetry", "curtosis"]):
+        if any(keyword in metric.lower() for keyword in ["ratio", "asymmetry", "curtosis","hurst"]):
             formatted_metrics[metric] = formatted_metrics[metric].map('{:.2f}x'.format)
         else:
             formatted_metrics[metric] = formatted_metrics[metric].map('{:.2%}'.format)
@@ -359,7 +359,8 @@ def plot_historical_distmodel(history_df, statmeasure: str, out_path=None):
     distmodel_label = {
         'risk': ['Risk','Risk (Volatility %)', lambda y, _: f'{y*100:.1f}%'], # risk
         'skew': ['Asymmetry (Direction Diagnosis Losses/Gains)','Skewness', lambda y, _: f'{y:.2f}'], # asymmetry, escala logaritmica: lambda y, _: f'{np.sign(y) * np.log10(np.abs(y) + 1):.2f}'
-        'kurt': ['Curtosis (Tail Diagnosis)','Kurtosis', lambda y, _: f'{y:.2f}'] # curtosis, escala logaritmica: lambda y, _: f'{np.sign(y) * np.log10(np.abs(y) + 1):.2f}'
+        'kurt': ['Curtosis (Tail Diagnosis)','Kurtosis', lambda y, _: f'{y:.2f}'], # curtosis, escala logaritmica: lambda y, _: f'{np.sign(y) * np.log10(np.abs(y) + 1):.2f}'
+        'hurst': ['Hurst Dimension (Long-range Dependence/Memory)','Hurst', lambda y, _: f'{y:.2f}'], # hurst fractal
     }
 
     # --- FORMATTING AESTHETICS ---

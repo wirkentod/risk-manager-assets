@@ -58,6 +58,7 @@ def main(argv=None):
     riskfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'risk')
     skewfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'skew')
     kurtfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'kurt')
+    hurstfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'hurst')
     daily_return = compute_daily_return(datafolio, args.offset, args.term, args.dailychange).dropna(how='all')
     print(f"\033[34mData loaded in: {time.perf_counter() - ini_load:.4f} seconds.\033[0m")
     corrfolio = compute_correlation(daily_return, method=args.method)
@@ -99,9 +100,11 @@ def main(argv=None):
         name_plot_riskfolio = args.plotfolio + "_distmodel" + args.offset + "_term" + args.term + "_" + args.dailychange + "_riskfolio.png" if args.plotfolio else None
         name_plot_skewfolio = args.plotfolio + "_distmodel" + args.offset + "_term" + args.term + "_" + args.dailychange + "_skewfolio.png" if args.plotfolio else None
         name_plot_kurtfolio = args.plotfolio + "_distmodel" + args.offset + "_term" + args.term + "_" + args.dailychange + "_kurtfolio.png" if args.plotfolio else None
+        name_plot_hurstfolio = args.plotfolio + "_distmodel" + args.offset + "_term" + args.term + "_" + args.dailychange + "_hurstfolio.png" if args.plotfolio else None
         plot_historical_distmodel(riskfolio, 'risk', name_plot_riskfolio)
         plot_historical_distmodel(skewfolio, 'skew', name_plot_skewfolio)
         plot_historical_distmodel(kurtfolio, 'kurt', name_plot_kurtfolio)
+        plot_historical_distmodel(hurstfolio, 'hurst', name_plot_hurstfolio)
         plot_portfolio_pca(eigenvaluesfolio, eigenvectorsfolio, corrfolio, PCA_MARGIN)
         plot_heatmap(corrfolio, args.plot)
         ini_plotportfolio = time.perf_counter()
