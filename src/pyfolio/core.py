@@ -320,7 +320,7 @@ def compute_pca(
     #compute covariance matrix and annualize it, and clean NaN with last val set
     #cov_matrix_annualized = compute_covariance(dailyreturn) * anualperiod
     #corr_matrix = compute_correlation(dailyreturn)
-    dailyreturnstandarized = standarized_daily_return(dailyreturn).ffill().bfill()
+    dailyreturnstandarized = standarized_daily_return(dailyreturn)#.ffill().bfill()
     #only if we consider 3 vector risk: (a) market/beta, (b) sectorial y (c) money rotation
     #pca = PCA(n_components=min(3, len(pfolio_assets)))
     pca = PCA(n_components=len(pfolio_assets))

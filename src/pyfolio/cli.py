@@ -58,7 +58,7 @@ def main(argv=None):
     riskfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'risk')
     skewfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'skew')
     kurtfolio = compute_assets_distmodel(datafolio, args.term, args.dailychange, ANUAL_PERIOD, 'kurt')
-    daily_return = compute_daily_return(datafolio, args.offset, args.term, args.dailychange).dropna(how="all")
+    daily_return = compute_daily_return(datafolio, args.offset, args.term, args.dailychange).dropna(how='all')
     print(f"\033[34mData loaded in: {time.perf_counter() - ini_load:.4f} seconds.\033[0m")
     corrfolio = compute_correlation(daily_return, method=args.method)
     covfolio = compute_covariance(daily_return)
