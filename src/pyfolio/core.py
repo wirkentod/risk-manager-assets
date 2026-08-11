@@ -2,6 +2,7 @@
 from pathlib import Path
 from sklearn.decomposition import PCA
 from sklearn.covariance import LedoitWolf
+from typing import Union
 import pandas as pd
 import numpy as np
 import scipy.optimize as sco
@@ -76,6 +77,15 @@ def compute_assets_metrics(
     tailriskmetrics = compute_assets_valueatrisk(
         dailyreturn, anualperiod, confidence_level, numsimulations
     )
+    # Compute Tail metrics for return daily distribution model
+    skews = dailyreturn.skew() # Asymmetry in term windows
+    kurts = dailyreturn.kurt() # Curtosis in term windows
+
+    # Compute Hurst for analize fractal pattern
+    hurst = {}
+    for col in dailyreturn.columns:
+        hurst[col] = compute_hurst(dailyreturn[col])
+
     # DataFrame with assets metrics
     return pd.DataFrame({
         'Weight': pfolio_weights,
@@ -87,8 +97,51 @@ def compute_assets_metrics(
         'VaRParam': tailriskmetrics['VaR_Param'],
         'CVaRParam': tailriskmetrics['CVaR_Param'],
         'VaRMC': tailriskmetrics['VaR_MC'],
-        'CVaRMC': tailriskmetrics['CVaR_MC']
+        'CVaRMC': tailriskmetrics['CVaR_MC'],
+        'Asymmetry': skews,
+        'Curtosis': kurts,
+        'Hurst': pd.Series(hurst)
     })
+
+def compute_assets_distmodel(
+    #compute_assets_hist_tailrisk
+    datafolio: pd.DataFrame,
+    term: str, 
+    dailychange: str,
+    anualperiod: int,
+    statmeasure: str
+) -> pd.DataFrame:
+    """Compute historic risk metrics for each asset using movile windows.
+    """
+    term_choice = {"1W": 5, "1M": 21, "2M": 42, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "3A": 756, "5A": 1260, "6A": 1640}
+    # Annualized Risk window daily movile
+    dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange)
+    rolling_window = dailyreturn.rolling(window=term_choice[term])
+
+    stat_functions = {
+        'risk': lambda: rolling_window.std() * np.sqrt(anualperiod), # risk
+        'skew': rolling_window.skew, # asymmetry
+        'kurt': rolling_window.kurt, # curtosis
+        'hurst': lambda: rolling_window.apply(compute_hurst, raw=True) # fractal memory
+    }
+    distmodel_hist = stat_functions[statmeasure]()
+    # Tail Diagnosis
+    # kurt > 2: Heavy Tails (Extreme Spikes)
+    # kurt > 0: Lightly Heavy Tails
+    # kurt = 0: Normal / Thin Tails
+
+    # Direction Diagnosis
+    # skew < -0.5: Skewed toward Heavy Losses
+    # skew > 0.5: Skewed toward Explosive Gains - Growth asset
+    # skew = 0 (-0.5 to 0.5): Symmetrical Distribution - Gauss
+
+    # Hurst Diagnosis (Memory asset)
+    # hurst > 0.55: Persistent / Trend Following regime
+    # hurst < 0.45: Anti-persistent / Mean Reversion regime
+    # hurst between 0.45 y 0.55: Random Walk / Efficient Market
+
+    #Clean init rows (only term days are empty)
+    return distmodel_hist.dropna(how="all")
 
 def compute_assets_valueatrisk(
     dailyreturn: pd.DataFrame, 
@@ -278,10 +331,10 @@ def compute_pca(
     pfolio_assets: list
 ) -> tuple:
     """Compute PCA for dimensionality reduction."""
-    #compute covariance matrix and annualize it
+    #compute covariance matrix and annualize it, and clean NaN with last val set
     #cov_matrix_annualized = compute_covariance(dailyreturn) * anualperiod
     #corr_matrix = compute_correlation(dailyreturn)
-    dailyreturnstandarized = standarized_daily_return(dailyreturn)
+    dailyreturnstandarized = standarized_daily_return(dailyreturn)#.ffill().bfill()
     #only if we consider 3 vector risk: (a) market/beta, (b) sectorial y (c) money rotation
     #pca = PCA(n_components=min(3, len(pfolio_assets)))
     pca = PCA(n_components=len(pfolio_assets))
@@ -540,3 +593,80 @@ def negate_sharpe(weights: np.ndarray, mean_returns: np.ndarray, cov_matrix: np.
 def fast_volatility(weights: np.ndarray, cov_matrix: np.ndarray) -> float:
     """Devuelve la volatilidad usando el operador @, optimizado para operaciones BLAS a nivel de CPU."""
     return np.sqrt(weights @ cov_matrix @ weights)
+
+def compute_hurst(dailyreturn: Union[pd.Series, np.ndarray]) -> float:
+    """Computes the Hurst exponent using a highly optimized vectorized R/S method.
+    Eliminates internal python loops using NumPy multi-dimensional array operations.
+    """
+    # Type normalization and missing data cleansing
+    if isinstance(dailyreturn, pd.Series):
+        ts = dailyreturn.dropna().to_numpy()
+    else:
+        ts = dailyreturn[~np.isnan(dailyreturn)]
+        
+    N = len(ts)
+    if N < 32:  # Minimum sample size required for fractal stability
+        return np.nan
+        
+    # Define window sizes (sub-series time lags / tau values)
+    max_k = int(np.floor(np.log2(N)))
+    tau_vals = 2 ** np.arange(3, max_k - 1)
+    
+    if len(tau_vals) < 3:
+        return np.nan
+        
+    valid_tau = []
+    valid_rs = []
+    
+    # Vectorized Rescaled Range (R/S) algorithm
+    for tau in tau_vals:
+        num_blocks = N // tau
+        total_elements = num_blocks * tau
+        
+        # Truncate the series to fit perfectly into non-overlapping blocks
+        ts_truncated = ts[:total_elements]
+        
+        # Vectorization: Reshape to a 2D matrix (num_blocks, tau)
+        # Each row represents an independent block/segment
+        matrix_ts = ts_truncated.reshape(num_blocks, tau)
+        
+        # Compute standard deviations across rows (axis 1)
+        # ddof=0 matches your original np.std() configuration
+        std_devs = np.std(matrix_ts, axis=1)
+        
+        # Avoid division by zero: mask out blocks with zero variance
+        valid_blocks = std_devs > 0
+        if not np.any(valid_blocks):
+            continue
+            
+        # Filter only valid blocks to prevent runtime warnings or errors
+        matrix_ts = matrix_ts[valid_blocks]
+        std_devs = std_devs[valid_blocks]
+        
+        # Vectorized detrending: Subtract local block means
+        means = np.mean(matrix_ts, axis=1, keepdims=True)
+        detrended = matrix_ts - means
+        
+        # Vectorized cumulative sum across each independent row
+        y_detrended = np.cumsum(detrended, axis=1)
+        
+        # Vectorized Range calculation: Max - Min of each row
+        ranges = np.max(y_detrended, axis=1) - np.min(y_detrended, axis=1)
+        
+        # Compute R/S for all blocks at once and average them
+        rs_blocks = ranges / std_devs
+        
+        valid_tau.append(tau)
+        valid_rs.append(np.mean(rs_blocks))
+        
+    # Final verification and Linear Regression Fit
+    num_points = len(valid_rs)
+    if num_points < 3:
+        return np.nan
+        
+    # Ordinary Least Squares (OLS) using fast arrays instead of DataFrames
+    log_tau = np.log(valid_tau)
+    log_rs = np.log(valid_rs)
+    
+    slope, _, _, _, _ = stats.linregress(log_tau, log_rs)
+    return slope
