@@ -116,6 +116,9 @@ def compute_assets_distmodel(
     term_choice = {"1W": 5, "1M": 21, "2M": 42, "3M": 63, "6M": 126, "1A": 252, "2A": 504, "3A": 756, "5A": 1260, "6A": 1640}
     # Annualized Risk window daily movile
     dailyreturn = compute_daily_return(datafolio, "T0", "6A", dailychange)
+    # Short term not support hurst compute through R/S method, minimun 1A to compare
+    if statmeasure == "hurst" and term in ("1W","1M","2M","3M","6M"):
+        term = "1A"
     rolling_window = dailyreturn.rolling(window=term_choice[term])
 
     stat_functions = {
@@ -603,7 +606,7 @@ def compute_hurst(dailyreturn: Union[pd.Series, np.ndarray]) -> float:
         ts = dailyreturn.dropna().to_numpy()
     else:
         ts = dailyreturn[~np.isnan(dailyreturn)]
-        
+
     N = len(ts)
     if N < 32:  # Minimum sample size required for fractal stability
         return np.nan
